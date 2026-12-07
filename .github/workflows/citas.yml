@@ -1,0 +1,48 @@
+name: Vigilante citas
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      debug:
+        description: "Guardar capturas y JSON"
+        type: boolean
+        default: false
+
+concurrency:
+  group: citas
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+      - run: playwright install --with-deps chromium
+      # Guarda las fechas ya avisadas para no repetir avisos
+      - uses: actions/cache@v4
+        with:
+          path: estado_citas.json
+          key: estado-${{ github.run_id }}
+          restore-keys: estado-
+      - name: Comprobar citas
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python vigilante_citas.py --once ${{ inputs.debug && '--debug' || '' }}
+        # Si usabas --url-filter en local, añádelo al final de esa línea
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && inputs.debug }}
+        with:
+          name: debug
+          path: debug_citas/
