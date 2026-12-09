@@ -1,1 +1,1 @@
-playwright
+# Sin dependencias externas: el vigilante usa solo la librería estándar de Python.
